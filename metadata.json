@@ -1,0 +1,6 @@
+{
+  "name": "Atelier Men - Men's Fashion",
+  "description": "A modern, premium e-commerce clothing website for men's fashion with full shopping cart, checkout, customer accounts, and an admin management dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
