@@ -48,20 +48,26 @@ export const AdminPanel: React.FC = () => {
     adminLogin,
     adminLogout,
     products,
+    isCloudCatalogSynced,
+    syncDefaultCatalogToCloud,
     addProduct,
     updateProduct,
     deleteProduct,
     resetProductsToDefault,
     orders,
+    isOrdersLoading,
+    cloudSyncError,
     updateOrderStatus,
     verifyOrderPayment,
-    merchantSettings
+    merchantSettings,
+    user
   } = useShop();
 
-  const [passcode, setPasscode] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [authError, setAuthError] = useState(false);
-  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'metrics' | 'payouts'>('products');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
+  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'metrics' | 'payouts'>('orders');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('All');
   const [adminSearch, setAdminSearch] = useState('');
   const [copiedUtrMap, setCopiedUtrMap] = useState<Record<string, boolean>>({});
   const [adminCatFilter, setAdminCatFilter] = useState<string>('All');
@@ -90,15 +96,29 @@ export const AdminPanel: React.FC = () => {
 
   if (!isAdminOpen) return null;
 
-  // Handle Login
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = adminLogin(passcode);
-    if (!success) {
-      setAuthError(true);
-    } else {
-      setAuthError(false);
-      setPasscode('');
+  // Handle Admin Google Login
+  const handleLogin = async () => {
+    setIsAuthenticating(true);
+    setAuthError(null);
+    try {
+      const success = await adminLogin();
+      if (!success) {
+        setAuthError('This Google account is not authorized as the store admin. Please sign in with your owner email (sk0872839@gmail.com).');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in.';
+      setAuthError(msg.includes('popup-closed') ? 'Sign-in popup was closed. Please try again.' : msg);
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  const handleSyncCatalog = async () => {
+    setIsSyncingCatalog(true);
+    try {
+      await syncDefaultCatalogToCloud();
+    } finally {
+      setIsSyncingCatalog(false);
     }
   };
 
@@ -247,50 +267,32 @@ export const AdminPanel: React.FC = () => {
 
             <div>
               <h4 className="font-serif text-xl font-bold text-neutral-900">
-                Restricted Admin Access
+                Store Admin Sign-In
               </h4>
-              <p className="text-xs text-neutral-500 mt-1">
-                Please enter the security authentication passcode to manage the menswear catalog and process customer transactions.
+              <p className="text-xs text-neutral-500 mt-1.5 leading-relaxed">
+                Sign in with your verified store owner Google account to view real-time customer orders, verify UPI payments, and manage your catalog from any device.
               </p>
+              {user && !isAdminAuthenticated && (
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
+                  Signed in as <strong>{user.email}</strong> (customer account). Switch to the store owner email to access admin orders.
+                </p>
+              )}
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={passcode}
-                    onChange={(e) => {
-                      setPasscode(e.target.value);
-                      setAuthError(false);
-                    }}
-                    placeholder="Enter Admin Passcode"
-                    className="w-full text-center tracking-widest text-sm p-3 pr-10 rounded-xl border border-neutral-300 focus:outline-none focus:border-neutral-900 font-mono"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 p-1 transition-colors"
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {authError && (
-                  <p className="text-xs text-rose-600 mt-2 text-center">
-                    Incorrect passcode. Please check your credentials.
-                  </p>
-                )}
-              </div>
+            {authError && (
+              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 text-center">
+                {authError}
+              </p>
+            )}
 
-              <button
-                type="submit"
-                className="w-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold uppercase tracking-widest py-3.5 rounded-xl shadow transition-colors cursor-pointer"
-              >
-                Authenticate & Enter
-              </button>
-            </form>
+            <button
+              type="button"
+              disabled={isAuthenticating}
+              onClick={handleLogin}
+              className="w-full bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold uppercase tracking-widest py-3.5 px-4 rounded-xl shadow transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {isAuthenticating ? 'Verifying Account...' : 'Sign In with Google (Admin)'}
+            </button>
           </div>
         ) : (
           /* Authenticated Admin Dashboard */
@@ -392,6 +394,16 @@ export const AdminPanel: React.FC = () => {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {!isCloudCatalogSynced && (
+                      <button
+                        onClick={handleSyncCatalog}
+                        disabled={isSyncingCatalog}
+                        className="text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-3 py-2 rounded-lg font-semibold transition-colors disabled:opacity-60"
+                        title="Upload starter catalog to your live cloud database"
+                      >
+                        {isSyncingCatalog ? 'Syncing...' : 'Sync Catalog to Cloud'}
+                      </button>
+                    )}
                     <button
                       onClick={resetProductsToDefault}
                       className="text-xs text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:bg-neutral-50 px-3 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
@@ -523,25 +535,58 @@ export const AdminPanel: React.FC = () => {
 
             {/* TAB 2: ORDERS MANAGEMENT */}
             {activeTab === 'orders' && (
-              <div className="flex-1 p-6 overflow-y-auto space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-serif font-semibold text-sm text-neutral-900">
-                    Customer Orders Log ({orders.length} placed)
-                  </h4>
-                  <span className="text-xs text-neutral-400">
-                    Orders placed via website checkout will appear in this pipeline in real-time
-                  </span>
+              <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-serif font-semibold text-sm text-neutral-900">
+                      Customer Orders Log ({orders.length} placed)
+                    </h4>
+                    <span className="text-xs text-emerald-700 font-medium">
+                      Live cloud sync active — orders from every phone and browser appear here
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setOrderStatusFilter(st)}
+                        className={`text-[11px] px-2.5 py-1 rounded-md font-medium border transition-colors ${
+                          orderStatusFilter === st
+                            ? 'bg-neutral-900 text-white border-neutral-900'
+                            : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                {orders.length === 0 ? (
+                {cloudSyncError && (
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    Cloud sync error: {cloudSyncError}
+                  </div>
+                )}
+
+                {isOrdersLoading ? (
+                  <div className="text-center py-12 bg-neutral-50 rounded-xl border border-neutral-200 text-xs text-neutral-500">
+                    Syncing live customer orders...
+                  </div>
+                ) : orders.filter((o) => orderStatusFilter === 'All' || o.status === orderStatusFilter).length === 0 ? (
                   <div className="text-center py-12 bg-neutral-50 rounded-xl border border-neutral-200">
                     <ShoppingBag className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
-                    <p className="text-sm font-semibold text-neutral-700">No orders logged yet</p>
-                    <p className="text-xs text-neutral-400 mt-1">Place an order using the store checkout to test.</p>
+                    <p className="text-sm font-semibold text-neutral-700">
+                      {orderStatusFilter === 'All' ? 'No customer orders yet' : `No ${orderStatusFilter.toLowerCase()} orders`}
+                    </p>
+                    <p className="text-xs text-neutral-400 mt-1">
+                      When any customer checks out on your store, their items, address, and payment proof appear here in real time.
+                    </p>
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {orders.map((order) => (
+                    {orders
+                      .filter((o) => orderStatusFilter === 'All' || o.status === orderStatusFilter)
+                      .map((order) => (
                       <div
                         key={order.id}
                         className="bg-white border border-neutral-200 rounded-xl p-5 shadow-xs hover:border-neutral-300 transition-all space-y-4"

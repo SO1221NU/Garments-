@@ -95,6 +95,7 @@ export interface MerchantPaymentSettings {
 export interface Order {
   id: string;
   orderNumber: string;
+  customerUid?: string;
   createdAt: string;
   customer: CustomerDetails;
   items: CartItem[];

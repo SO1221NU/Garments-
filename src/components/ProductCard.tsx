@@ -19,6 +19,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const isWishlisted = wishlist.includes(product.id);
   const isOutOfStock = product.stock === 0;
   const isLowStock = product.stock > 0 && product.stock <= 10;
+  const discountPercent =
+    product.originalPrice && product.originalPrice > product.price
+      ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+      : 0;
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -38,37 +42,38 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       onClick={handleCardClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col bg-white rounded-xl border border-neutral-200/80 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer"
+      className="group relative flex flex-col bg-white rounded-lg sm:rounded-xl border border-neutral-200/80 overflow-hidden hover:shadow-xl transition-all duration-300 cursor-pointer h-full"
     >
       {/* Product Image Area */}
-      <div className="relative aspect-[3/4] w-full bg-neutral-100 overflow-hidden">
+      <div className="relative aspect-[3/4] w-full bg-neutral-100 overflow-hidden shrink-0">
         {/* Main Image */}
         <img
           src={isHovered && product.images[1] ? product.images[1] : product.images[0]}
           alt={product.name}
+          referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-105"
           loading="lazy"
         />
 
         {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+        <div className="absolute top-1.5 left-1.5 sm:top-3 sm:left-3 flex flex-col gap-1 sm:gap-1.5 z-10">
           {product.isBestSeller && (
-            <span className="bg-neutral-900/90 backdrop-blur-sm text-white text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-sm shadow-sm">
+            <span className="bg-neutral-900/90 backdrop-blur-sm text-white text-[8px] sm:text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-sm shadow-sm">
               Bestseller
             </span>
           )}
           {product.isNewArrival && (
-            <span className="bg-amber-600 text-white text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-sm shadow-sm">
+            <span className="bg-amber-600 text-white text-[8px] sm:text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-sm shadow-sm">
               New
             </span>
           )}
           {isLowStock && (
-            <span className="bg-rose-700 text-white text-[10px] font-medium tracking-wider uppercase px-2 py-0.5 rounded-sm">
+            <span className="bg-rose-700 text-white text-[8px] sm:text-[10px] font-medium tracking-wider uppercase px-1.5 py-0.5 sm:px-2 rounded-sm">
               Only {product.stock} Left
             </span>
           )}
           {isOutOfStock && (
-            <span className="bg-neutral-800 text-neutral-300 text-[10px] font-medium tracking-wider uppercase px-2 py-0.5 rounded-sm">
+            <span className="bg-neutral-800 text-neutral-300 text-[8px] sm:text-[10px] font-medium tracking-wider uppercase px-1.5 py-0.5 sm:px-2 rounded-sm">
               Sold Out
             </span>
           )}
@@ -80,18 +85,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             e.stopPropagation();
             toggleWishlist(product.id);
           }}
-          className="absolute top-3 right-3 p-2 rounded-full bg-white/80 hover:bg-white text-neutral-800 shadow-sm backdrop-blur-sm transition-all hover:scale-110 z-10"
+          className="absolute top-1.5 right-1.5 sm:top-3 sm:right-3 p-1.5 sm:p-2 rounded-full bg-white/85 hover:bg-white text-neutral-800 shadow-sm backdrop-blur-sm transition-all hover:scale-110 z-10"
           aria-label="Toggle Wishlist"
         >
           <Heart
-            className={`w-4 h-4 transition-colors ${
+            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
               isWishlisted ? 'fill-rose-500 text-rose-500' : 'text-neutral-700'
             }`}
           />
         </button>
 
-        {/* Hover Quick Actions Bar (Bottom of image) */}
-        <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-200 z-10">
+        {/* Rating Pill on Mobile Image Corner (Flipkart / Meesho style) */}
+        <div className="sm:hidden absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 bg-white/90 backdrop-blur-sm px-1.5 py-0.5 rounded text-[10px] font-semibold text-neutral-900 shadow-xs tabular-nums">
+          <span>{product.rating.toFixed(1)}</span>
+          <Star className="w-2.5 h-2.5 fill-amber-400 text-amber-400" />
+          <span className="text-neutral-400 font-normal">({product.reviewsCount})</span>
+        </div>
+
+        {/* Hover Quick Actions Bar (Desktop/Tablet) */}
+        <div className="hidden sm:flex absolute inset-x-3 bottom-3 items-center gap-2 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-200 z-10">
           <button
             onClick={handleQuickAdd}
             disabled={isOutOfStock}
@@ -155,14 +167,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       </div>
 
       {/* Product Content Details */}
-      <div className="p-4 flex flex-col flex-1 justify-between">
-        <div>
+      <div className="p-2.5 sm:p-4 flex flex-col flex-1 justify-between min-w-0">
+        <div className="min-w-0">
           {/* Category & Rating */}
-          <div className="flex items-center justify-between text-xs text-neutral-500 mb-1">
-            <span className="uppercase tracking-wider font-semibold text-[11px] text-neutral-400">
+          <div className="flex items-center justify-between gap-1 text-xs text-neutral-500 mb-0.5 sm:mb-1">
+            <span className="uppercase tracking-wider font-semibold text-[9px] sm:text-[11px] text-neutral-400 truncate">
               {product.category}
             </span>
-            <div className="flex items-center gap-1 text-neutral-700">
+            <div className="hidden sm:flex items-center gap-1 text-neutral-700 shrink-0 tabular-nums">
               <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
               <span className="font-medium text-xs">{product.rating.toFixed(1)}</span>
               <span className="text-[10px] text-neutral-400">({product.reviewsCount})</span>
@@ -170,32 +182,37 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </div>
 
           {/* Product Title */}
-          <h3 className="font-medium text-sm text-neutral-900 group-hover:text-neutral-600 transition-colors line-clamp-1">
+          <h3 className="font-medium text-xs sm:text-sm text-neutral-900 group-hover:text-neutral-600 transition-colors line-clamp-2 sm:line-clamp-1 leading-snug">
             {product.name}
           </h3>
 
-          {/* Fit or Material note */}
-          <p className="text-xs text-neutral-400 mt-0.5 line-clamp-1">
+          {/* Fit or Material note (hidden on compact mobile cards to align rows) */}
+          <p className="hidden sm:block text-xs text-neutral-400 mt-0.5 line-clamp-1">
             {product.fit}
           </p>
         </div>
 
-        {/* Sizes Pill Selector */}
-        <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-          {/* Price */}
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold text-neutral-900">
+        {/* Price & Actions */}
+        <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
+          {/* Price Row */}
+          <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5 tabular-nums">
+            <span className="text-sm sm:text-base font-semibold text-neutral-900">
               {formatPrice(product.price)}
             </span>
             {product.originalPrice && (
-              <span className="text-xs text-neutral-400 line-through">
+              <span className="text-[10px] sm:text-xs text-neutral-400 line-through">
                 {formatPrice(product.originalPrice)}
+              </span>
+            )}
+            {discountPercent > 0 && (
+              <span className="text-[10px] sm:hidden font-semibold text-emerald-700">
+                {discountPercent}% off
               </span>
             )}
           </div>
 
-          {/* Inline Quick Sizes */}
-          <div className="flex items-center gap-1 overflow-x-auto" onClick={(e) => e.stopPropagation()}>
+          {/* Inline Quick Sizes (Desktop/Tablet) */}
+          <div className="hidden sm:flex items-center gap-1 overflow-x-auto" onClick={(e) => e.stopPropagation()}>
             {product.sizes.slice(0, 4).map((size) => (
               <button
                 key={size}
@@ -210,6 +227,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               </button>
             ))}
           </div>
+
+          {/* Mobile Quick Add Button */}
+          <button
+            onClick={handleQuickAdd}
+            disabled={isOutOfStock}
+            className={`sm:hidden w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[11px] font-semibold transition-colors ${
+              isOutOfStock
+                ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+                : isAddedRecently
+                ? 'bg-emerald-600 text-white'
+                : 'bg-neutral-900 text-white active:scale-[0.98]'
+            }`}
+          >
+            {isAddedRecently ? (
+              <>
+                <Check className="w-3 h-3" />
+                <span>Added</span>
+              </>
+            ) : isOutOfStock ? (
+              <span>Sold Out</span>
+            ) : (
+              <>
+                <ShoppingBag className="w-3 h-3" />
+                <span>Add to Bag</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>

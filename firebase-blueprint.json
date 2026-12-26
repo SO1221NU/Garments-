@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A menswear garment listed in the digital store catalog.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": {
+          "type": "string",
+          "enum": ["Casual", "Street Style", "Smart Casual", "Office", "Travel", "Date Night", "Winter", "Summer", "Gym", "Denim", "Formal", "Everyday"]
+        },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "description": { "type": "string", "maxLength": 2000 },
+        "images": { "type": "array", "description": "Up to 10 product image URLs" },
+        "sizes": { "type": "array", "description": "Up to 15 size options" },
+        "stock": { "type": "number" },
+        "rating": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "isNewArrival": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "material": { "type": "string", "maxLength": 200 },
+        "careInstructions": { "type": "string", "maxLength": 300 },
+        "fit": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "category", "price", "description", "images", "sizes", "stock", "rating", "reviewsCount", "material", "careInstructions", "fit", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer purchase order with shipping address, items, and payment verification details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customer": {
+          "type": "object",
+          "description": "Customer shipping PII (restricted to owning customer and store admin)"
+        },
+        "items": { "type": "array", "description": "Up to 25 ordered garment snapshots" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "discountCode": { "type": "string", "maxLength": 32 },
+        "shippingFee": { "type": "number" },
+        "total": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"]
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi", "net_banking", "credit_card", "cash_on_delivery", "apple_pay"]
+        },
+        "paymentDetails": { "type": "object", "description": "UPI/bank/card reference metadata" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "orderNumber", "customerUid", "customer", "items", "subtotal", "discount", "shippingFee", "total", "status", "paymentMethod", "createdAt", "updatedAt"]
+    },
+    "StorePaymentSettings": {
+      "title": "StorePaymentSettings",
+      "description": "Merchant UPI and bank receiving account configuration shown during checkout.",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string", "minLength": 3, "maxLength": 100 },
+        "payeeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "merchantPhone": { "type": "string", "minLength": 5, "maxLength": 32 },
+        "bankAccountNumber": { "type": "string", "maxLength": 40 },
+        "accountHolderName": { "type": "string", "maxLength": 120 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "ifscCode": { "type": "string", "maxLength": 20 },
+        "branchName": { "type": "string", "maxLength": 120 },
+        "instructionsNote": { "type": "string", "maxLength": 600 },
+        "customQrUrl": { "type": "string", "maxLength": 500 },
+        "allowCod": { "type": "boolean" },
+        "allowCard": { "type": "boolean" },
+        "allowNetBanking": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["upiId", "payeeName", "merchantPhone", "bankAccountNumber", "accountHolderName", "bankName", "ifscCode", "allowCod", "allowCard", "allowNetBanking", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-provisioned store admin authorization record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog; writable only by verified store admin."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII; readable by owning customer or store admin, creatable by verified signed-in customer, updatable only by admin."
+    },
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StorePaymentSettings" },
+      "description": "Public checkout payment configuration document at id 'payment'; writable only by store admin."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin UID allowlist; read-only for self/admin, never client-writable."
+    }
+  }
+}

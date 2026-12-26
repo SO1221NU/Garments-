@@ -1,0 +1,227 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sk0872839@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidProductCategory(cat) {
+      return cat is string && cat in [
+        'Casual', 'Street Style', 'Smart Casual', 'Office', 'Travel',
+        'Date Night', 'Winter', 'Summer', 'Gym', 'Denim', 'Formal', 'Everyday'
+      ];
+    }
+
+    function isValidProduct(data, docId) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'price', 'description', 'images', 'sizes',
+        'stock', 'rating', 'reviewsCount', 'material', 'careInstructions', 'fit', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'category', 'price', 'originalPrice', 'description', 'images', 'sizes',
+        'stock', 'rating', 'reviewsCount', 'isNewArrival', 'isBestSeller',
+        'material', 'careInstructions', 'fit', 'updatedAt'
+      ])
+      && data.id is string && data.id == docId && isValidId(data.id)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+      && isValidProductCategory(data.category)
+      && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000
+      && (!('originalPrice' in data) || ((data.originalPrice is int || data.originalPrice is float) && data.originalPrice >= 0 && data.originalPrice <= 1000000))
+      && data.description is string && data.description.size() <= 2000
+      && data.images is list && data.images.size() >= 1 && data.images.size() <= 10 && data.images[0] is string && data.images[0].size() <= 1000
+      && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 15 && data.sizes[0] is string && data.sizes[0].size() <= 20
+      && (data.stock is int || data.stock is float) && data.stock >= 0 && data.stock <= 100000
+      && (data.rating is int || data.rating is float) && data.rating >= 0 && data.rating <= 5
+      && (data.reviewsCount is int || data.reviewsCount is float) && data.reviewsCount >= 0 && data.reviewsCount <= 1000000
+      && (!('isNewArrival' in data) || data.isNewArrival is bool)
+      && (!('isBestSeller' in data) || data.isBestSeller is bool)
+      && data.material is string && data.material.size() <= 200
+      && data.careInstructions is string && data.careInstructions.size() <= 300
+      && data.fit is string && data.fit.size() <= 200
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(c) {
+      return c is map
+        && c.keys().hasAll(['fullName', 'email', 'phone', 'address', 'city', 'postalCode', 'country'])
+        && c.keys().hasOnly(['fullName', 'email', 'phone', 'address', 'city', 'state', 'postalCode', 'country'])
+        && c.fullName is string && c.fullName.size() >= 1 && c.fullName.size() <= 120
+        && c.email is string && c.email.size() >= 3 && c.email.size() <= 254
+        && c.phone is string && c.phone.size() >= 5 && c.phone.size() <= 32
+        && c.address is string && c.address.size() >= 3 && c.address.size() <= 400
+        && c.city is string && c.city.size() >= 1 && c.city.size() <= 100
+        && (!('state' in c) || (c.state is string && c.state.size() <= 100))
+        && c.postalCode is string && c.postalCode.size() >= 3 && c.postalCode.size() <= 20
+        && c.country is string && c.country.size() >= 1 && c.country.size() <= 80;
+    }
+
+    function isValidOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'productId', 'name', 'image', 'price', 'selectedSize', 'quantity', 'category'])
+        && item.keys().hasOnly(['id', 'productId', 'name', 'image', 'price', 'selectedSize', 'quantity', 'category'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 160
+        && item.productId is string && isValidId(item.productId)
+        && item.name is string && item.name.size() >= 1 && item.name.size() <= 140
+        && item.image is string && item.image.size() <= 1000
+        && (item.price is int || item.price is float) && item.price >= 0 && item.price <= 1000000
+        && item.selectedSize is string && item.selectedSize.size() >= 1 && item.selectedSize.size() <= 20
+        && (item.quantity is int || item.quantity is float) && item.quantity >= 1 && item.quantity <= 99
+        && isValidProductCategory(item.category);
+    }
+
+    function isValidPaymentDetails(pd) {
+      return pd is map
+        && pd.keys().hasOnly([
+          'upiId', 'upiApp', 'bankName', 'cardLast4', 'transactionRef',
+          'merchantUpiId', 'paymentStatus', 'paymentReceiptUrl', 'paidAt'
+        ])
+        && (!('upiId' in pd) || (pd.upiId is string && pd.upiId.size() <= 120))
+        && (!('upiApp' in pd) || (pd.upiApp is string && pd.upiApp.size() <= 60))
+        && (!('bankName' in pd) || (pd.bankName is string && pd.bankName.size() <= 100))
+        && (!('cardLast4' in pd) || (pd.cardLast4 is string && pd.cardLast4.size() <= 10))
+        && (!('transactionRef' in pd) || (pd.transactionRef is string && pd.transactionRef.size() <= 120))
+        && (!('merchantUpiId' in pd) || (pd.merchantUpiId is string && pd.merchantUpiId.size() <= 120))
+        && (!('paymentStatus' in pd) || (pd.paymentStatus is string && pd.paymentStatus in ['Awaiting Verification', 'Payment Verified', 'Payment Failed']))
+        && (!('paymentReceiptUrl' in pd) || (pd.paymentReceiptUrl is string && pd.paymentReceiptUrl.size() <= 500))
+        && (!('paidAt' in pd) || (pd.paidAt is string && pd.paidAt.size() <= 64));
+    }
+
+    function isValidOrder(data, docId) {
+      return data.keys().hasAll([
+        'id', 'orderNumber', 'customerUid', 'customer', 'items', 'subtotal',
+        'discount', 'shippingFee', 'total', 'status', 'paymentMethod', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'orderNumber', 'customerUid', 'customer', 'items', 'subtotal',
+        'discount', 'discountCode', 'shippingFee', 'total', 'status',
+        'paymentMethod', 'paymentDetails', 'createdAt', 'updatedAt'
+      ])
+      && data.id is string && data.id == docId && isValidId(data.id)
+      && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 32 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
+      && data.customerUid is string && isValidId(data.customerUid)
+      && isValidCustomer(data.customer)
+      && data.items is list && data.items.size() >= 1 && data.items.size() <= 25 && isValidOrderItem(data.items[0])
+      && (data.subtotal is int || data.subtotal is float) && data.subtotal >= 0 && data.subtotal <= 5000000
+      && (data.discount is int || data.discount is float) && data.discount >= 0 && data.discount <= 5000000
+      && (!('discountCode' in data) || (data.discountCode is string && data.discountCode.size() <= 32))
+      && (data.shippingFee is int || data.shippingFee is float) && data.shippingFee >= 0 && data.shippingFee <= 100000
+      && (data.total is int || data.total is float) && data.total >= 0 && data.total <= 5000000
+      && data.status is string && data.status in ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled']
+      && data.paymentMethod is string && data.paymentMethod in ['upi', 'net_banking', 'credit_card', 'cash_on_delivery', 'apple_pay']
+      && (!('paymentDetails' in data) || isValidPaymentDetails(data.paymentDetails))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+        'upiId', 'payeeName', 'merchantPhone', 'bankAccountNumber', 'accountHolderName',
+        'bankName', 'ifscCode', 'allowCod', 'allowCard', 'allowNetBanking', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'upiId', 'payeeName', 'merchantPhone', 'bankAccountNumber', 'accountHolderName',
+        'bankName', 'ifscCode', 'branchName', 'instructionsNote', 'customQrUrl',
+        'allowCod', 'allowCard', 'allowNetBanking', 'updatedAt'
+      ])
+      && data.upiId is string && data.upiId.size() >= 3 && data.upiId.size() <= 100
+      && data.payeeName is string && data.payeeName.size() >= 1 && data.payeeName.size() <= 120
+      && data.merchantPhone is string && data.merchantPhone.size() >= 5 && data.merchantPhone.size() <= 32
+      && data.bankAccountNumber is string && data.bankAccountNumber.size() <= 40
+      && data.accountHolderName is string && data.accountHolderName.size() <= 120
+      && data.bankName is string && data.bankName.size() <= 100
+      && data.ifscCode is string && data.ifscCode.size() <= 20
+      && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 120))
+      && (!('instructionsNote' in data) || (data.instructionsNote is string && data.instructionsNote.size() <= 600))
+      && (!('customQrUrl' in data) || (data.customQrUrl is string && data.customQrUrl.size() <= 500))
+      && data.allowCod is bool
+      && data.allowCard is bool
+      && data.allowNetBanking is bool
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Store Catalog (public read, admin write)
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming(), productId) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidProduct(incoming(), productId) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Customer Orders (PII protected: owner or admin only)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isVerifiedUser() && existing().customerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.customerUid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming(), orderId)
+        && incoming().customerUid == request.auth.uid
+        && incoming().status in ['Pending', 'Processing']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming(), orderId)
+        && incoming().id == existing().id
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().customerUid == existing().customerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentDetails', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Public checkout payment configuration (writable only by store admin)
+    match /storeSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'payment';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'payment'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Trusted Admin Allowlist (never client-writable)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerifiedUser() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

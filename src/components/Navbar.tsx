@@ -28,6 +28,7 @@ export const Navbar: React.FC = () => {
     logout,
     isAdminAuthenticated,
     setIsAdminOpen,
+    setIsMyOrdersOpen,
     selectedCategory,
     setSelectedCategory,
     searchQuery,
@@ -192,6 +193,12 @@ export const Navbar: React.FC = () => {
                     <p className="text-[11px] text-neutral-500 truncate">{user.email}</p>
                   </div>
                   <button
+                    onClick={() => setIsMyOrdersOpen(true)}
+                    className="w-full text-left px-4 py-2 text-xs text-neutral-800 hover:bg-neutral-50 transition-colors"
+                  >
+                    My Orders
+                  </button>
+                  <button
                     onClick={logout}
                     className="w-full text-left px-4 py-2 text-xs text-rose-600 hover:bg-rose-50 transition-colors"
                   >
@@ -339,7 +346,17 @@ export const Navbar: React.FC = () => {
 
           {/* Mobile Auth actions */}
           <div className="pt-2 border-t border-neutral-100 flex flex-col gap-2">
-            {!user && (
+            {user ? (
+              <button
+                onClick={() => {
+                  setIsMyOrdersOpen(true);
+                  setIsMobileMenuOpen(false);
+                }}
+                className="w-full bg-neutral-900 text-white py-2.5 rounded-lg text-xs font-semibold uppercase tracking-wider"
+              >
+                My Orders
+              </button>
+            ) : (
               <button
                 onClick={() => {
                   setAuthModalMode('signup');

@@ -30,16 +30,29 @@ export const ProductModal: React.FC = () => {
     setIsCartOpen
   } = useShop();
 
-  if (!selectedProductForModal) return null;
-
-  const product = selectedProductForModal;
   const [selectedImgIndex, setSelectedImgIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || 'M');
+  const [selectedSize, setSelectedSize] = useState<string>('M');
   const [quantity, setQuantity] = useState(1);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [activeTab, setActiveTab] = useState<'details' | 'materials' | 'reviews'>('details');
   const [isCopied, setIsCopied] = useState(false);
   const [showSharePanel, setShowSharePanel] = useState(false);
+
+  // Synchronize initial size and image index when product opens
+  React.useEffect(() => {
+    if (selectedProductForModal) {
+      setSelectedImgIndex(0);
+      setSelectedSize(selectedProductForModal.sizes[0] || 'M');
+      setQuantity(1);
+      setShowSizeGuide(false);
+      setShowSharePanel(false);
+      setActiveTab('details');
+    }
+  }, [selectedProductForModal]);
+
+  if (!selectedProductForModal) return null;
+
+  const product = selectedProductForModal;
 
   const isWishlisted = wishlist.includes(product.id);
   const isOutOfStock = product.stock === 0;

@@ -50,19 +50,30 @@ export const CheckoutModal: React.FC = () => {
     setLastPlacedOrder,
     setIsShareModalOpen,
     merchantSettings,
-    user
+    user,
+    signInWithGoogle
   } = useShop();
 
   const [customer, setCustomer] = useState<CustomerDetails>({
-    fullName: user?.fullName || 'Alexander Wright',
-    email: user?.email || 'alexander.wright@example.com',
-    phone: '+91 98201 44829',
-    address: 'Flat 1402, Signature Towers, Bandra Kurla Complex',
-    city: 'Mumbai',
+    fullName: user?.fullName || '',
+    email: user?.email || '',
+    phone: '',
+    address: '',
+    city: '',
     state: 'Maharashtra',
-    postalCode: '400051',
+    postalCode: '',
     country: 'India'
   });
+
+  React.useEffect(() => {
+    if (user) {
+      setCustomer((prev) => ({
+        ...prev,
+        fullName: prev.fullName || user.fullName || '',
+        email: prev.email || user.email || ''
+      }));
+    }
+  }, [user]);
 
   const [paymentMethod, setPaymentMethod] = useState<Order['paymentMethod']>('upi');
   
@@ -84,6 +95,8 @@ export const CheckoutModal: React.FC = () => {
   const [cardCvc, setCardCvc] = useState('456');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [isSigningInCheckout, setIsSigningInCheckout] = useState(false);
 
   if (!isCheckoutOpen) return null;
 
@@ -132,8 +145,15 @@ export const CheckoutModal: React.FC = () => {
   };
 
   // Handle Placing Order
-  const handleSubmitOrder = (e: React.FormEvent) => {
+  const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    setCheckoutError(null);
+
+    if (!user) {
+      setCheckoutError('Please sign in with Google below so we can securely save and track your order.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const paymentDetails: Order['paymentDetails'] = {};
@@ -156,10 +176,21 @@ export const CheckoutModal: React.FC = () => {
       paymentDetails.paymentStatus = 'Awaiting Verification';
     }
 
-    setTimeout(() => {
-      placeOrder(customer, paymentMethod, paymentDetails);
+    try {
+      await placeOrder(customer, paymentMethod, paymentDetails);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to place order. Please try again.';
+      let display = msg;
+      try {
+        const parsed = JSON.parse(msg);
+        if (parsed && typeof parsed.error === 'string') display = parsed.error;
+      } catch {
+        // Plain message
+      }
+      setCheckoutError(display);
+    } finally {
       setIsSubmitting(false);
-    }, 700);
+    }
   };
 
   return (
@@ -832,22 +863,51 @@ export const CheckoutModal: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Place Order Button */}
-                <button
-                  id="checkout-confirm-place-order-btn"
-                  type="submit"
-                  disabled={isSubmitting || cart.length === 0}
-                  className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold uppercase tracking-widest py-4 px-6 rounded-full flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
-                >
-                  {isSubmitting ? (
-                    <span>Registering Order & Payment...</span>
-                  ) : (
-                    <>
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>Confirm & Place Order ({formatPrice(cartTotal)})</span>
-                    </>
-                  )}
-                </button>
+                {checkoutError && (
+                  <div className="flex items-start gap-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{checkoutError}</span>
+                  </div>
+                )}
+
+                {!user ? (
+                  <button
+                    type="button"
+                    disabled={isSigningInCheckout}
+                    onClick={async () => {
+                      setIsSigningInCheckout(true);
+                      setCheckoutError(null);
+                      try {
+                        await signInWithGoogle();
+                      } catch (err) {
+                        const msg = err instanceof Error ? err.message : 'Sign-in was cancelled.';
+                        setCheckoutError(msg);
+                      } finally {
+                        setIsSigningInCheckout(false);
+                      }
+                    }}
+                    className="w-full bg-white hover:bg-stone-50 text-stone-900 border border-stone-300 text-xs font-semibold uppercase tracking-widest py-3.5 px-6 rounded-full flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>{isSigningInCheckout ? 'Signing In...' : 'Sign in with Google to Place Order'}</span>
+                  </button>
+                ) : (
+                  <button
+                    id="checkout-confirm-place-order-btn"
+                    type="submit"
+                    disabled={isSubmitting || cart.length === 0}
+                    className="w-full bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold uppercase tracking-widest py-4 px-6 rounded-full flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 disabled:opacity-50 cursor-pointer"
+                  >
+                    {isSubmitting ? (
+                      <span>Saving Order to Store...</span>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Confirm & Place Order ({formatPrice(cartTotal)})</span>
+                      </>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </form>

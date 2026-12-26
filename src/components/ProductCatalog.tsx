@@ -80,25 +80,25 @@ export const ProductCatalog: React.FC = () => {
   const hasActiveFilters = selectedCategory !== 'All' || searchQuery !== '' || selectedSizeFilter !== null || inStockOnly || priceMax < 30000;
 
   return (
-    <section id="products-section" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto scroll-mt-24">
+    <section id="products-section" className="py-6 sm:py-12 px-2.5 sm:px-6 lg:px-8 max-w-7xl mx-auto scroll-mt-24">
       {/* Section Header with Category Title & Result Count */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-neutral-200">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4 px-1.5 sm:px-0 pb-4 sm:pb-6 border-b border-neutral-200">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-widest text-neutral-400 font-semibold">
+            <span className="text-[11px] sm:text-xs uppercase tracking-widest text-neutral-400 font-semibold">
               The Atelier Wardrobe
             </span>
             {selectedCategory !== 'All' && (
               <span className="text-xs text-neutral-400">/</span>
             )}
             {selectedCategory !== 'All' && (
-              <span className="text-xs uppercase tracking-widest text-neutral-900 font-bold">
+              <span className="text-[11px] sm:text-xs uppercase tracking-widest text-neutral-900 font-bold">
                 {selectedCategory}
               </span>
             )}
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-serif font-bold text-neutral-900 mt-1">
+          <h2 className="text-xl sm:text-3xl font-serif font-bold text-neutral-900 mt-1">
             {selectedCategory === 'All' ? 'All Menswear Garments' : `${selectedCategory} Collection`}
           </h2>
           <p className="text-xs text-neutral-500 mt-1">
@@ -241,7 +241,7 @@ export const ProductCatalog: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-8 mt-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-6 lg:gap-8 mt-4 sm:mt-6">
           {filteredProducts.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
